@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   humanAiItems,
   humanIntroItems,
   processRows,
+  processVisualImages,
   services,
   workItems
 } from "../data/homeData";
@@ -11,9 +14,13 @@ import type {
   HumanAiItem,
   ProcessRow as ProcessRowType,
   Service,
-  WorkItem
+  VisualImage,
+  WorkItem,
+  WorkVisualSequence
 } from "../data/homeData";
 import { usePageMotionReady, useRevealOnView } from "../hooks/useMotion";
+
+gsap.registerPlugin(ScrollTrigger);
 
 type SectionHeaderProps = {
   id: string;
@@ -31,6 +38,30 @@ type MotionSectionProps = {
   motionRef?: Ref<HTMLElement>;
 };
 
+type CinematicImageStackProps = {
+  images: VisualImage[];
+  eager?: boolean;
+};
+
+function CinematicImageStack({ images, eager = false }: CinematicImageStackProps) {
+  return (
+    <div className="cinematic-image-stack" aria-hidden="true">
+      {images.map((image, index) => (
+        <img
+          key={image.src}
+          className="cinematic-image-stack__image"
+          src={image.src}
+          alt=""
+          decoding="async"
+          draggable={false}
+          loading={eager && index === 0 ? "eager" : "lazy"}
+          style={{ "--stack-index": index } as CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}
+
 export type ThemeMode = "light" | "dark";
 
 export const containerClass = "mx-auto w-[min(1152px,calc(100vw-48px))] max-sm:w-[calc(100vw-32px)]";
@@ -45,6 +76,19 @@ const rotatingCellStepMs = rotatingCellTransitionMs + rotatingCellGapMs;
 const rotatingVisibleCellCount = 6;
 const rotatingSetTransitionMs =
   rotatingCellStepMs * (rotatingVisibleCellCount - 1) + rotatingCellTransitionMs;
+const humanAiBentoTiles = [
+  { id: "organic", className: "human-ai-bento-tile--organic", src: figmaAsset("human-ai-bento/01-organic.jpg") },
+  { id: "code", className: "human-ai-bento-tile--code", src: figmaAsset("human-ai-bento/02-code.jpg") },
+  { id: "retail", className: "human-ai-bento-tile--retail", src: figmaAsset("human-ai-bento/03-retail-security.jpg") },
+  { id: "parcels", className: "human-ai-bento-tile--parcels", src: figmaAsset("human-ai-bento/04-parcels.jpg") },
+  { id: "feature", className: "human-ai-bento-tile--feature", src: figmaAsset("human-ai-bento/05-guided-ai.jpg"), label: "Guided by Humans.\nPowered by AI." },
+  { id: "atm", className: "human-ai-bento-tile--atm", src: figmaAsset("human-ai-bento/06-atm.jpg") },
+  { id: "writing", className: "human-ai-bento-tile--writing", src: figmaAsset("human-ai-bento/07-writing.jpg") },
+  { id: "locker", className: "human-ai-bento-tile--locker", src: figmaAsset("human-ai-bento/08-package-locker.jpg") }
+] as const;
+const workSequenceHoldMs = 920;
+const workSequenceTransitionMs = 620;
+const workSequenceStepMs = workSequenceHoldMs + workSequenceTransitionMs;
 
 const themeAssets = {
   light: {
@@ -279,8 +323,7 @@ function SectionHeader({ id, title, body, bodyClassName = "section-copy" }: Sect
   );
 }
 
-function ServiceCard({ title, copy, motionClassName = "", motionStyle }: Service & MotionProps) {
-  const isPresentationDesign = title === "Presentation Design";
+function ServiceCard({ title, copy, visualImages = [], motionClassName = "", motionStyle }: Service & MotionProps) {
   const serviceHref = title === "Branding" ? "/services/branding" : title === "Rebranding" ? "/services/rebranding" : undefined;
   const card = (
     <article
@@ -291,15 +334,8 @@ function ServiceCard({ title, copy, motionClassName = "", motionStyle }: Service
         {title}
       </h3>
       <p className="card-copy mt-2 w-full whitespace-pre-line text-base font-normal leading-[24.8px] tracking-[-0.02em]">{copy}</p>
-      <div className="visual-panel mt-4 h-[536px] w-full max-md:h-[360px]" aria-hidden="true">
-        {isPresentationDesign ? (
-          <img
-            className="service-card-image"
-            src={figmaAsset("presentation-design.jpg")}
-            alt=""
-            aria-hidden="true"
-          />
-        ) : null}
+      <div className="visual-panel visual-panel--image-stack mt-4 h-[536px] w-full max-md:h-[360px]" aria-hidden="true">
+        {visualImages.length > 0 ? <CinematicImageStack images={visualImages} /> : null}
       </div>
     </article>
   );
@@ -318,7 +354,7 @@ function HumanIntroCard({ iconSrc, title, copy, motionClassName = "", motionStyl
         {iconSrc ? (
           <img className="theme-icon h-10 w-9 shrink-0" src={iconSrc} alt="" aria-hidden="true" />
         ) : null}
-        {title}
+        <span className="human-intro-title-text" data-human-ai-intro-title={title}>{title}</span>
       </h2>
       <p className="theme-copy ml-[52px] mt-4 text-base font-normal leading-[24.8px] tracking-[-0.02em] max-sm:ml-0">{copy}</p>
     </article>
@@ -328,15 +364,232 @@ function HumanIntroCard({ iconSrc, title, copy, motionClassName = "", motionStyl
 function HumanAiCard({ iconSrc, title, copy, motionClassName = "", motionStyle }: HumanAiItem & MotionProps) {
   return (
     <article
-      className={`${motionClassName} w-[456px] max-w-full shrink-0`}
+      className={`${motionClassName} w-[536px] max-w-full shrink-0`}
       style={motionStyle}
     >
-      <h3 className="m-0 flex items-center gap-[18px] text-2xl font-medium leading-[30px] tracking-[-0.02em]">
+      <h3 className="panel-title m-0 flex items-center gap-[18px] text-2xl font-normal leading-[30px] tracking-[-0.02em]">
         {iconSrc ? <img className="theme-icon size-6 shrink-0" src={iconSrc} alt="" aria-hidden="true" /> : null}
         {title}
       </h3>
-      <p className="mt-2 text-base font-normal leading-[24.8px] tracking-[-0.02em]">{copy}</p>
+      <p className="mt-2 text-base font-normal leading-[24.8px] tracking-[-0.02em] text-[var(--text-secondary)]">{copy}</p>
     </article>
+  );
+}
+
+function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
+  const galleryWrapRef = useRef<HTMLDivElement>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const handoffRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const galleryWrap = galleryWrapRef.current;
+    const gallery = galleryRef.current;
+    const copy = copyRef.current;
+    const handoff = handoffRef.current;
+
+    if (!galleryWrap || !gallery || !copy || !handoff) {
+      return;
+    }
+
+    const context = gsap.context(() => {
+      const matchMedia = gsap.matchMedia();
+
+      matchMedia.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
+        const tiles = gsap.utils.toArray<HTMLElement>(".human-ai-bento-tile", gallery);
+        const revealItems = gsap.utils.toArray<HTMLElement>(".human-ai-copy-reveal", copy);
+        const featureTile = gallery.querySelector<HTMLElement>(".human-ai-bento-tile--feature");
+        const guidedSource = document.querySelector<HTMLElement>("[data-human-ai-intro-title=\"Guided by Humans.\"]");
+        const poweredSource = document.querySelector<HTMLElement>("[data-human-ai-intro-title=\"Powered by AI.\"]");
+        const guidedHandoff = handoff.querySelector<HTMLElement>("[data-handoff-line=\"guided\"]");
+        const poweredHandoff = handoff.querySelector<HTMLElement>("[data-handoff-line=\"powered\"]");
+        const introSourceElements = Array.from(
+          document.querySelectorAll<HTMLElement>(".human-intro-card .theme-title, .human-intro-card .theme-copy")
+        );
+
+        if (!featureTile) {
+          return undefined;
+        }
+
+        const featureScale = () => {
+          return Math.max(window.innerWidth / featureTile.offsetWidth, window.innerHeight / featureTile.offsetHeight) * 1.02;
+        };
+        const galleryLeft = () => (window.innerWidth - gallery.offsetWidth) / 2;
+        const galleryTop = () => (window.innerHeight - gallery.offsetHeight) / 2;
+        const featureLocalCenterX = () => featureTile.offsetLeft + featureTile.offsetWidth / 2;
+        const featureLocalCenterY = () => featureTile.offsetTop + featureTile.offsetHeight / 2;
+        const galleryTargetX = () => window.innerWidth / 2 - galleryLeft() - featureLocalCenterX() * featureScale();
+        const galleryTargetY = () => window.innerHeight / 2 - galleryTop() - featureLocalCenterY() * featureScale();
+
+        gsap.set(gallery, { transformOrigin: "0 0", force3D: true });
+        gsap.set(tiles, { transformOrigin: "50% 50%", force3D: true });
+        gsap.set(revealItems, { opacity: 0, y: 28 });
+        gsap.set(handoff, { autoAlpha: 0 });
+        let handoffTrigger: ReturnType<typeof ScrollTrigger.create> | undefined;
+
+        if (guidedSource && poweredSource && guidedHandoff && poweredHandoff) {
+          const clamp01 = gsap.utils.clamp(0, 1);
+          const easeProgress = gsap.parseEase("power2.inOut");
+          const getStartColor = () => {
+            const homepage = document.querySelector<HTMLElement>(".homepage");
+            return getComputedStyle(homepage ?? document.documentElement).getPropertyValue("--text-primary").trim() || "#0f0f0f";
+          };
+
+          const renderHandoff = (rawProgress: number) => {
+            const progress = clamp01(rawProgress);
+            const eased = easeProgress(progress);
+            const fontSize = 32;
+            const lineHeight = 40;
+            const colorProgress = clamp01((progress - 0.54) / 0.36);
+            const color = gsap.utils.interpolate(getStartColor(), "#ffffff", colorProgress);
+            const isMoving = progress > 0;
+            const overlayAlpha = isMoving ? 1 : 0;
+            const sourceVisibility = isMoving ? 0 : 1;
+            const blockTop = window.innerHeight / 2 - lineHeight;
+
+            gsap.set([guidedHandoff, poweredHandoff], {
+              color,
+              fontSize,
+              lineHeight: lineHeight + "px"
+            });
+
+            const placeLine = (line: HTMLElement, source: HTMLElement, targetTop: number) => {
+              const rect = source.getBoundingClientRect();
+              const targetX = window.innerWidth / 2 - line.offsetWidth / 2;
+              const x = gsap.utils.interpolate(rect.left, targetX, eased);
+              const y = gsap.utils.interpolate(rect.top, targetTop, eased);
+              gsap.set(line, { x, y });
+            };
+
+            placeLine(guidedHandoff, guidedSource, blockTop);
+            placeLine(poweredHandoff, poweredSource, blockTop + lineHeight);
+            gsap.set(handoff, { autoAlpha: overlayAlpha });
+            gsap.set(introSourceElements, { autoAlpha: sourceVisibility });
+          };
+
+          handoffTrigger = ScrollTrigger.create({
+            trigger: galleryWrap,
+            start: "top 72%",
+            end: "top top",
+            scrub: true,
+            invalidateOnRefresh: true,
+            onRefresh: (self) => renderHandoff(self.progress),
+            onUpdate: (self) => renderHandoff(self.progress),
+            onLeave: () => gsap.set(handoff, { autoAlpha: 0 }),
+            onLeaveBack: () => {
+              gsap.set(handoff, { autoAlpha: 0 });
+              gsap.set(introSourceElements, { autoAlpha: 1 });
+            }
+          });
+        }
+
+        const galleryTimeline = gsap.timeline({
+          defaults: { ease: "none" },
+          scrollTrigger: {
+            trigger: galleryWrap,
+            start: "top top",
+            end: "+=165%",
+            scrub: true,
+            pin: true,
+            anticipatePin: 1,
+            invalidateOnRefresh: true
+          }
+        });
+
+        galleryTimeline.to(
+          gallery,
+          {
+            x: galleryTargetX,
+            y: galleryTargetY,
+            scale: featureScale,
+            duration: 1
+          },
+          0
+        );
+
+        galleryTimeline.to(
+          handoff,
+          {
+            autoAlpha: 0,
+            duration: 0.06
+          },
+          0
+        );
+
+        gsap.to(revealItems, {
+          opacity: 1,
+          y: 0,
+          duration: 0.36,
+          ease: "power2.out",
+          stagger: 0.055,
+          scrollTrigger: {
+            trigger: copy,
+            start: "top 82%",
+            end: "top 48%",
+            scrub: true
+          }
+        });
+
+        requestAnimationFrame(() => ScrollTrigger.refresh());
+
+        return () => {
+          handoffTrigger?.kill();
+          gsap.set([handoff, gallery, ...tiles, ...revealItems], { clearProps: "all" });
+          gsap.set(introSourceElements, { clearProps: "opacity,visibility" });
+        };
+      });
+
+      return () => matchMedia.revert();
+    }, galleryWrap);
+
+    return () => context.revert();
+  }, []);
+
+  return (
+    <section
+      ref={motionRef}
+      className={`${containerClass} human-ai-scroll-section mt-40 max-md:mt-24`}
+      aria-labelledby="human-ai-title"
+      data-motion-reveal="human-ai"
+      data-motion-state="idle"
+    >
+      <div ref={handoffRef} className="human-ai-title-handoff" aria-hidden="true">
+        <span className="human-ai-title-handoff-line" data-handoff-line="guided">Guided by Humans.</span>
+        <span className="human-ai-title-handoff-line" data-handoff-line="powered">Powered by AI.</span>
+      </div>
+
+      <div ref={galleryWrapRef} className="human-ai-bento-wrap">
+        <div ref={galleryRef} className="human-ai-bento-gallery" aria-hidden="true">
+          {humanAiBentoTiles.map((tile) => (
+            <div key={tile.src} className={`human-ai-bento-tile ${tile.className}`} data-bento-tile={tile.id}>
+              <img src={tile.src} alt="" draggable={false} loading="lazy" decoding="async" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div ref={copyRef} className="human-ai-copy mt-20 max-md:mt-14">
+        <h2
+          id="human-ai-title"
+          className="section-title human-ai-copy-reveal m-0 w-[536px] max-w-full text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[31px] max-sm:leading-[39px]"
+        >
+          AI can do remarkable things.
+        </h2>
+        <p className="human-ai-copy-reveal mt-4 w-[536px] max-w-full text-base font-normal leading-[24.8px] tracking-[-0.02em] text-[var(--text-secondary)]">
+          We have spent more time thinking about AI and design than most studios — because we design AI products ourselves, and because we have watched AI tools reshape the craft we love. Our conclusion is this: AI is a powerful instrument in skilled hands. In the wrong hands, it is a very efficient way to produce mediocre work at scale.
+        </p>
+        <div className="mt-20 grid grid-cols-2 gap-x-20 gap-y-20 max-md:mt-14 max-md:grid-cols-1 max-md:gap-10">
+          {humanAiItems.map((item, index) => (
+            <HumanAiCard
+              key={item.title}
+              {...item}
+              motionClassName="human-ai-copy-reveal"
+              motionStyle={motionDelay(`${240 + index * 70}ms`)}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -472,15 +725,116 @@ export function IndustryStrip({ theme }: { theme: ThemeMode }) {
   );
 }
 
-function WorkCard({ title, meta, span, motionClassName = "", motionStyle }: WorkItem & MotionProps) {
+function WorkMonitorSequence({
+  visual,
+  isHovered
+}: {
+  visual: WorkVisualSequence;
+  isHovered: boolean;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [canAnimate, setCanAnimate] = useState(false);
+
+  useEffect(() => {
+    const hoverQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const updateMotionState = () => {
+      const shouldAnimate = hoverQuery.matches && !reducedMotionQuery.matches;
+      setCanAnimate(shouldAnimate);
+
+      if (!shouldAnimate) {
+        setActiveIndex(0);
+      }
+    };
+
+    updateMotionState();
+    hoverQuery.addEventListener("change", updateMotionState);
+    reducedMotionQuery.addEventListener("change", updateMotionState);
+
+    return () => {
+      hoverQuery.removeEventListener("change", updateMotionState);
+      reducedMotionQuery.removeEventListener("change", updateMotionState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!canAnimate || !isHovered) {
+      setActiveIndex(0);
+      return undefined;
+    }
+
+    let nextIndex = 0;
+    let sequenceTimer: number | undefined;
+    setActiveIndex(0);
+
+    const firstStepTimer = window.setTimeout(() => {
+      nextIndex = 1 % visual.screens.length;
+      setActiveIndex(nextIndex);
+
+      sequenceTimer = window.setInterval(() => {
+        nextIndex = (nextIndex + 1) % visual.screens.length;
+        setActiveIndex(nextIndex);
+      }, workSequenceStepMs);
+    }, workSequenceHoldMs);
+
+    return () => {
+      window.clearTimeout(firstStepTimer);
+
+      if (sequenceTimer !== undefined) {
+        window.clearInterval(sequenceTimer);
+      }
+    };
+  }, [canAnimate, isHovered, visual.screens.length]);
+
+  return (
+    <div className="wareiq-visual">
+      <div className="wareiq-visual-stage">
+        <div className="wareiq-screen-mask">
+          {visual.screens.map((screen, index) => (
+            <img
+              key={screen.src}
+              className={`wareiq-screen${index === activeIndex ? " is-active" : ""}`}
+              src={screen.src}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              loading={index === 0 ? "eager" : "lazy"}
+            />
+          ))}
+        </div>
+        <img
+          className="wareiq-monitor"
+          src={visual.monitorSrc}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          loading="eager"
+        />
+      </div>
+    </div>
+  );
+}
+
+function WorkCard({ title, meta, span, visual, motionClassName = "", motionStyle }: WorkItem & MotionProps) {
+  const [isVisualHovered, setIsVisualHovered] = useState(false);
+  const hasMonitorSequence = visual?.type === "monitor-sequence";
+  const hasImageStack = visual?.type === "image-stack";
+
   return (
     <article
       className={`${motionClassName} motion-work-card ${
+        hasMonitorSequence ? "motion-work-card--wareiq " : ""
+      }${
         span === "full"
           ? "w-full"
           : "w-[536px] max-w-full"
       }`}
       style={motionStyle}
+      onPointerEnter={hasMonitorSequence ? () => setIsVisualHovered(true) : undefined}
+      onPointerLeave={hasMonitorSequence ? () => setIsVisualHovered(false) : undefined}
     >
       <div className="w-full max-w-full">
         <h3 className="work-title m-0 max-w-full whitespace-nowrap text-[32px] font-normal leading-10 tracking-[-0.02em] max-sm:whitespace-normal max-sm:text-2xl">
@@ -488,7 +842,12 @@ function WorkCard({ title, meta, span, motionClassName = "", motionStyle }: Work
         </h3>
         <p className="work-meta mt-2 text-base font-normal leading-[24.8px] tracking-[-0.02em]">{meta}</p>
       </div>
-      <div className="visual-panel motion-work-visual mt-4 h-[536px] w-full max-md:h-[360px]" aria-hidden="true" />
+      <div className="visual-panel visual-panel--image-stack motion-work-visual mt-4 h-[536px] w-full max-md:h-[360px]" aria-hidden="true">
+        {hasMonitorSequence ? (
+          <WorkMonitorSequence visual={visual} isHovered={isVisualHovered} />
+        ) : null}
+        {hasImageStack ? <CinematicImageStack images={visual.images} /> : null}
+      </div>
     </article>
   );
 }
@@ -506,7 +865,7 @@ function CTASection({ motionRef }: MotionSectionProps) {
       <div className="w-[536px] max-w-full">
         <h2
           id="cta-title"
-          className="motion-fade-up m-0 text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[30px] max-sm:leading-[38px]"
+          className="section-title motion-fade-up m-0 text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[30px] max-sm:leading-[38px]"
           style={motionDelay("120ms")}
         >
           Let’s make something
@@ -768,39 +1127,7 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
           ))}
         </section>
 
-        <section
-          ref={humanAiRef}
-          className={`${containerClass} ai-panel motion-fade-up motion-distance-md mt-40 p-20 max-md:mt-24 max-md:p-10 max-sm:p-6`}
-          aria-labelledby="human-ai-title"
-          data-motion-reveal="human-ai"
-          data-motion-state="idle"
-        >
-          <div className="w-[992px] max-w-full">
-            <h2
-              id="human-ai-title"
-              className="panel-title motion-fade-up m-0 w-[576px] max-w-full text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[31px]"
-              style={motionDelay("120ms")}
-            >
-              AI can do remarkable things.
-            </h2>
-            <p
-              className="panel-copy motion-fade-up mt-4 w-[576px] max-w-full text-base font-normal leading-[24.8px] tracking-[-0.02em]"
-              style={motionDelay("180ms")}
-            >
-              We have spent more time thinking about AI and design than most studios — because we design AI products ourselves, and because we have watched AI tools reshape the craft we love. Our conclusion is this: AI is a powerful instrument in skilled hands. In the wrong hands, it is a very efficient way to produce mediocre work at scale.
-            </p>
-            <div className="mt-20 flex flex-wrap items-center gap-20">
-              {humanAiItems.map((item, index) => (
-                <HumanAiCard
-                  key={item.title}
-                  {...item}
-                  motionClassName="motion-fade-up motion-stagger-item motion-distance-sm motion-duration-soft"
-                  motionStyle={motionDelay(`${240 + index * 70}ms`)}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
+        <HumanAiBentoSection motionRef={humanAiRef} />
 
         <section
           ref={processRef}
@@ -854,7 +1181,9 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
                     ))}
                   </div>
                 </div>
-                <div className="visual-panel h-[536px] w-[536px] max-w-full max-md:h-[360px]" aria-hidden="true" />
+                <div className="visual-panel visual-panel--image-stack h-[536px] w-[536px] max-w-full max-md:h-[360px]" aria-hidden="true">
+                    <CinematicImageStack images={processVisualImages} />
+                  </div>
               </div>
             </div>
           </div>

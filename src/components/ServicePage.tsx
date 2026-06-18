@@ -266,27 +266,218 @@ function useThemeState() {
   };
 }
 
-function ServiceTabs({ activeLabel }: { activeLabel: string }) {
+function ArrowIcon({ direction }: { direction: "left" | "right" }) {
   return (
-    <nav
-      className="service-tabs-scroll motion-fade-up flex w-full items-center gap-9 overflow-x-auto overflow-y-hidden"
-      aria-label="Service categories"
-    >
-      {serviceTabs.map((tab) => {
-        const isActive = tab.label === activeLabel;
+    <svg aria-hidden="true" className="size-6" fill="none" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d={direction === "left" ? "M12 8l-4 4m0 0 4 4m-4-4h8" : "M12 8l4 4m0 0-4 4m4-4H8"}
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
 
-        return (
-          <a
-            key={tab.label}
-            className={`shrink-0 p-2 text-center text-base leading-5 tracking-[-0.02em] no-underline ${isActive ? "border-b border-current font-medium" : "font-normal opacity-[0.56]"}`}
-            href={`/services/${tab.slug}`}
-            aria-current={isActive ? "page" : undefined}
-          >
-            {tab.label}
-          </a>
-        );
-      })}
-    </nav>
+function ServiceTabs({ activeLabel, onNavigate }: { activeLabel: string; onNavigate: (path: string) => void }) {
+  const tabsRef = useRef<HTMLElement | null>(null);
+  const [isDraggingTabs, setIsDraggingTabs] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const dragState = useRef({
+    hasDragged: false,
+    isPointerDown: false,
+    scrollLeft: 0,
+    startX: 0
+  });
+  const suppressNextClick = useRef(false);
+
+  const updateScrollState = () => {
+    const tabs = tabsRef.current;
+
+    if (!tabs) {
+      return;
+    }
+
+    const maxScrollLeft = Math.max(0, tabs.scrollWidth - tabs.clientWidth);
+    const nextCanScrollLeft = tabs.scrollLeft > 1;
+    const nextCanScrollRight = tabs.scrollLeft < maxScrollLeft - 1;
+
+    setCanScrollLeft((current) => (current === nextCanScrollLeft ? current : nextCanScrollLeft));
+    setCanScrollRight((current) => (current === nextCanScrollRight ? current : nextCanScrollRight));
+  };
+
+  const scrollTabs = (direction: "left" | "right") => {
+    const tabs = tabsRef.current;
+
+    if (!tabs) {
+      return;
+    }
+
+    tabs.scrollBy({
+      left: direction === "left" ? -tabs.clientWidth * 0.65 : tabs.clientWidth * 0.65,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+  };
+
+  useEffect(() => {
+    const activeTab = tabsRef.current?.querySelector<HTMLAnchorElement>("[aria-current='page']");
+
+    activeTab?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center"
+    });
+
+    window.setTimeout(updateScrollState, 260);
+  }, [activeLabel]);
+
+  useEffect(() => {
+    const tabs = tabsRef.current;
+
+    if (!tabs) {
+      return undefined;
+    }
+
+    updateScrollState();
+    tabs.addEventListener("scroll", updateScrollState, { passive: true });
+    window.addEventListener("resize", updateScrollState);
+
+    return () => {
+      tabs.removeEventListener("scroll", updateScrollState);
+      window.removeEventListener("resize", updateScrollState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isDraggingTabs) {
+      return undefined;
+    }
+
+    const handleMouseMove = (event: MouseEvent) => {
+      const tabs = tabsRef.current;
+
+      if (!tabs || !dragState.current.isPointerDown) {
+        return;
+      }
+
+      const dragDistance = event.clientX - dragState.current.startX;
+
+      if (Math.abs(dragDistance) > 3) {
+        dragState.current.hasDragged = true;
+      }
+
+      if (!dragState.current.hasDragged) {
+        return;
+      }
+
+      event.preventDefault();
+      tabs.scrollLeft = dragState.current.scrollLeft - dragDistance;
+      updateScrollState();
+    };
+
+    const handleMouseUp = () => {
+      if (dragState.current.hasDragged) {
+        suppressNextClick.current = true;
+        window.setTimeout(() => {
+          suppressNextClick.current = false;
+        }, 0);
+      }
+
+      dragState.current.hasDragged = false;
+      dragState.current.isPointerDown = false;
+      setIsDraggingTabs(false);
+      updateScrollState();
+    };
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp, { once: true });
+
+    return () => {
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isDraggingTabs]);
+
+  return (
+    <div className="service-tabs-frame motion-fade-up flex w-full items-center gap-8">
+      <button
+        aria-label="Scroll services left"
+        className="service-tabs-arrow shrink-0"
+        disabled={!canScrollLeft}
+        onClick={() => scrollTabs("left")}
+        type="button"
+      >
+        <ArrowIcon direction="left" />
+      </button>
+      <nav
+        ref={tabsRef}
+        className={`service-tabs-scroll flex min-w-0 w-[1040px] max-w-[calc(100%-112px)] flex-none items-center gap-8 overflow-x-auto overflow-y-hidden ${isDraggingTabs ? "is-dragging" : ""}`}
+        aria-label="Service categories"
+        onClickCapture={(event) => {
+          if (!suppressNextClick.current) {
+            return;
+          }
+
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onMouseDown={(event) => {
+          if (event.button !== 0) {
+            return;
+          }
+
+          dragState.current = {
+            hasDragged: false,
+            isPointerDown: true,
+            scrollLeft: event.currentTarget.scrollLeft,
+            startX: event.clientX
+          };
+          setIsDraggingTabs(true);
+        }}
+      >
+        {serviceTabs.map((tab) => {
+          const isActive = tab.label === activeLabel;
+
+          return (
+            <a
+              key={tab.label}
+              className={`shrink-0 p-2 text-center text-base leading-5 tracking-[-0.02em] no-underline ${isActive ? "border-b border-current font-medium" : "font-normal opacity-[0.56]"}`}
+              draggable={false}
+              href={`/services/${tab.slug}`}
+              aria-current={isActive ? "page" : undefined}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+
+                event.preventDefault();
+                onNavigate(`/services/${tab.slug}`);
+              }}
+            >
+              {tab.label}
+            </a>
+          );
+        })}
+      </nav>
+      <button
+        aria-label="Scroll services right"
+        className="service-tabs-arrow shrink-0"
+        disabled={!canScrollRight}
+        onClick={() => scrollTabs("right")}
+        type="button"
+      >
+        <ArrowIcon direction="right" />
+      </button>
+    </div>
   );
 }
 
@@ -419,7 +610,7 @@ function ServiceCta() {
       id="contact"
     >
       <div className="w-[536px] max-w-full">
-        <h2 className="m-0 text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[31px] max-sm:leading-[39px]">
+        <h2 className="section-title m-0 text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[31px] max-sm:leading-[39px]">
           Let&apos;s make something
           <br />
           worth making.
@@ -440,7 +631,7 @@ function ServiceCta() {
   );
 }
 
-function ServicePageView({ content, theme, onToggleTheme }: { content: ServicePageContent; theme: ThemeMode; onToggleTheme: () => void }) {
+function ServicePageView({ content, theme, onNavigate, onToggleTheme }: { content: ServicePageContent; theme: ThemeMode; onNavigate: (path: string) => void; onToggleTheme: () => void }) {
   const trustedRef = useRevealOnView<HTMLElement>();
   const servicesRef = useRevealOnView<HTMLElement>();
   const industriesRef = useRevealOnView<HTMLElement>();
@@ -482,7 +673,7 @@ function ServicePageView({ content, theme, onToggleTheme }: { content: ServicePa
           data-motion-reveal="service-work"
           data-motion-state="idle"
         >
-          <ServiceTabs activeLabel={content.activeLabel} />
+          <ServiceTabs activeLabel={content.activeLabel} onNavigate={onNavigate} />
           <div className="motion-fade-up mt-20 flex w-[536px] max-w-full flex-col gap-4 max-md:mt-16">
             <h2 className="section-title m-0 text-[40px] font-normal leading-[50px] tracking-[-0.02em] max-sm:text-[31px] max-sm:leading-[39px]">
               {content.sectionTitle}
@@ -553,10 +744,10 @@ function ServicePageView({ content, theme, onToggleTheme }: { content: ServicePa
   );
 }
 
-export function ServicePage({ slug }: { slug: string }) {
+export function ServicePage({ slug, onNavigate }: { slug: string; onNavigate: (path: string) => void }) {
   usePageMotionReady();
   const { theme, toggleTheme } = useThemeState();
   const content = servicePages[slug as ServiceSlug] ?? servicePages.branding;
 
-  return <ServicePageView content={content} theme={theme} onToggleTheme={toggleTheme} />;
+  return <ServicePageView content={content} theme={theme} onNavigate={onNavigate} onToggleTheme={toggleTheme} />;
 }
