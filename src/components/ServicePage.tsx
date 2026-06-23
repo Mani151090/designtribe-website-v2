@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BottomFloatingNav,
   ClientLogoStrip,
   Footer,
   Header,
@@ -7,7 +8,8 @@ import {
   containerClass
 } from "./HomePage";
 import type { ThemeMode } from "./HomePage";
-import { usePageMotionReady, useRevealOnView } from "../hooks/useMotion";
+import { SplitLineRevealText } from "./SplitLineRevealText";
+import { usePageMotionReady, useRevealOnView, useSoftParallax } from "../hooks/useMotion";
 
 type ServiceSlug =
   | "branding"
@@ -488,7 +490,7 @@ function ServiceProjectCard({ service, client }: ServiceProject) {
         <h3 className="card-title m-0 text-[32px] font-normal leading-10 tracking-[-0.02em]">{service}</h3>
         <p className="card-copy m-0 text-base font-normal leading-[24.8px] tracking-[-0.02em]">{client}</p>
       </div>
-      <div className="visual-panel mt-4 h-[302px] w-full" aria-hidden="true" />
+      <div className="visual-panel mt-4 h-[302px] w-full" data-parallax-speed="0.12" aria-hidden="true" />
     </article>
   );
 }
@@ -552,7 +554,7 @@ function ServiceProcess({ titles }: { titles: string[] }) {
   }, [titles.length]);
 
   return (
-    <section className={`${containerClass} mt-40 max-md:mt-24`} aria-labelledby="service-process-title">
+    <section className={`${containerClass} mt-[240px] max-md:mt-24`} aria-labelledby="service-process-title">
       <div className="motion-fade-up flex w-[536px] max-w-full flex-col gap-4">
         <h2
           id="service-process-title"
@@ -595,7 +597,7 @@ function ServiceProcess({ titles }: { titles: string[] }) {
                 ))}
               </div>
             </div>
-            <div className="visual-panel h-[536px] w-[536px] max-w-full max-md:h-[360px]" aria-hidden="true" />
+            <div className="visual-panel h-[536px] w-[536px] max-w-full max-md:h-[360px]" data-parallax-speed="0.18" aria-hidden="true" />
           </div>
         </div>
       </div>
@@ -606,7 +608,7 @@ function ServiceProcess({ titles }: { titles: string[] }) {
 function ServiceCta() {
   return (
     <section
-      className={`${containerClass} cta-panel mt-40 flex items-start justify-between gap-10 p-20 max-lg:flex-col max-md:mt-24 max-sm:p-6`}
+      className={`${containerClass} cta-panel mt-[240px] flex items-start justify-between gap-10 p-20 max-lg:flex-col max-md:mt-24 max-sm:p-6`}
       id="contact"
     >
       <div className="w-[536px] max-w-full">
@@ -640,22 +642,30 @@ function ServicePageView({ content, theme, onNavigate, onToggleTheme }: { conten
   return (
     <div className="homepage min-h-screen" data-theme={theme}>
       <Header theme={theme} onToggleTheme={onToggleTheme} />
+      <BottomFloatingNav theme={theme} onToggleTheme={onToggleTheme} />
       <main>
-        <section className={`${containerClass} mt-40 max-md:mt-24`} aria-labelledby="service-hero-title">
+        <section className={`${containerClass} mt-[240px] max-md:mt-24`} aria-labelledby="service-hero-title">
           <div className="motion-fade-up flex w-[450px] max-w-full flex-col gap-4">
-            <h1
+            <SplitLineRevealText
+              as="h1"
               id="service-hero-title"
               className="hero-title m-0 text-5xl font-normal leading-[60px] tracking-[-0.02em] max-sm:text-[40px] max-sm:leading-[50px]"
             >
               {content.heroTitle}
-            </h1>
-            <p className="hero-copy m-0 text-base font-normal leading-[24.8px] tracking-[-0.02em]">{content.heroCopy}</p>
+            </SplitLineRevealText>
+            <SplitLineRevealText
+              as="p"
+              delay={0.18}
+              className="hero-copy m-0 text-base font-normal leading-[24.8px] tracking-[-0.02em]"
+            >
+              {content.heroCopy}
+            </SplitLineRevealText>
           </div>
         </section>
 
         <section
           ref={trustedRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           aria-labelledby="trusted-title"
           data-motion-reveal="trusted"
           data-motion-state="idle"
@@ -668,7 +678,7 @@ function ServicePageView({ content, theme, onNavigate, onToggleTheme }: { conten
 
         <section
           ref={servicesRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           aria-label="Service work"
           data-motion-reveal="service-work"
           data-motion-state="idle"
@@ -714,7 +724,7 @@ function ServicePageView({ content, theme, onNavigate, onToggleTheme }: { conten
 
         <section
           ref={industriesRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           aria-labelledby="industries-title"
           data-motion-reveal="industries"
           data-motion-state="idle"
@@ -746,6 +756,7 @@ function ServicePageView({ content, theme, onNavigate, onToggleTheme }: { conten
 
 export function ServicePage({ slug, onNavigate }: { slug: string; onNavigate: (path: string) => void }) {
   usePageMotionReady();
+  useSoftParallax();
   const { theme, toggleTheme } = useThemeState();
   const content = servicePages[slug as ServiceSlug] ?? servicePages.branding;
 

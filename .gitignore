@@ -2,3 +2,7 @@ node_modules
 dist
 .DS_Store
 *.local
+
+.codex-figma
+.netlify
+dt-logo-contact-sheet.png

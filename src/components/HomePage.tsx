@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode, Ref } from "react";
+import type { CSSProperties, MouseEvent, ReactNode, Ref } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitLineRevealText } from "./SplitLineRevealText";
 import {
   humanAiItems,
   humanIntroItems,
@@ -18,7 +19,7 @@ import type {
   WorkItem,
   WorkVisualSequence
 } from "../data/homeData";
-import { usePageMotionReady, useRevealOnView } from "../hooks/useMotion";
+import { usePageMotionReady, useRevealOnView, useSoftParallax } from "../hooks/useMotion";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -41,21 +42,83 @@ type MotionSectionProps = {
 type CinematicImageStackProps = {
   images: VisualImage[];
   eager?: boolean;
+  cycleOnHover?: boolean;
 };
 
-function CinematicImageStack({ images, eager = false }: CinematicImageStackProps) {
+function CinematicImageStack({ images, eager = false, cycleOnHover = false }: CinematicImageStackProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const intervalRef = useRef<number | null>(null);
+
+  const stopCycle = () => {
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  };
+
+  const startCycle = () => {
+    if (
+      !cycleOnHover ||
+      images.length < 2 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    stopCycle();
+    setActiveIndex(0);
+    intervalRef.current = window.setInterval(() => {
+      setActiveIndex((currentIndex) => (currentIndex + 1) % images.length);
+    }, 1100);
+  };
+
+  const resetCycle = () => {
+    stopCycle();
+    setActiveIndex(0);
+  };
+
+  useEffect(() => stopCycle, []);
+
   return (
-    <div className="cinematic-image-stack" aria-hidden="true">
+    <div
+      className={`cinematic-image-stack${cycleOnHover ? " cinematic-image-stack--cycle" : ""}`}
+      aria-hidden="true"
+      onMouseEnter={startCycle}
+      onMouseLeave={resetCycle}
+    >
       {images.map((image, index) => (
         <img
           key={image.src}
-          className="cinematic-image-stack__image"
+          className={`cinematic-image-stack__image${cycleOnHover && index === activeIndex ? " cinematic-image-stack__image--active" : ""}`}
           src={image.src}
           alt=""
           decoding="async"
           draggable={false}
           loading={eager && index === 0 ? "eager" : "lazy"}
           style={{ "--stack-index": index } as CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}
+
+type ProcessVisualStackProps = {
+  images: VisualImage[];
+  activeIndex: number;
+};
+
+function ProcessVisualStack({ images, activeIndex }: ProcessVisualStackProps) {
+  return (
+    <div className="process-visual-stack" aria-hidden="true">
+      {images.map((image, index) => (
+        <img
+          key={image.src}
+          className={`process-visual-stack__image${index === activeIndex ? " process-visual-stack__image--active" : ""}`}
+          src={image.src}
+          alt=""
+          decoding="async"
+          draggable={false}
+          loading={index === 0 ? "eager" : "lazy"}
         />
       ))}
     </div>
@@ -69,13 +132,18 @@ const figmaAsset = (name: string) => `/assets/figma-home/${name}`;
 const motionDelay = (delay: string) => ({ "--motion-delay": delay } as CSSProperties);
 const processRailHeights = [98, 244, 390, 536];
 const heroVideoSrc = figmaAsset("hero-video-placeholder.mp4");
-const rotatingSetHoldMs = 2000;
-const rotatingCellTransitionMs = 430;
-const rotatingCellGapMs = 500;
-const rotatingCellStepMs = rotatingCellTransitionMs + rotatingCellGapMs;
-const rotatingVisibleCellCount = 6;
-const rotatingSetTransitionMs =
-  rotatingCellStepMs * (rotatingVisibleCellCount - 1) + rotatingCellTransitionMs;
+const clientLogoSetHoldMs = 2600;
+const clientLogoCellStepMs = 930;
+const clientLogoCellTransitionMs = 1500;
+const clientLogoCellWipeMs = clientLogoCellTransitionMs / 2;
+const clientLogoCellCount = 15;
+const clientLogoSetTransitionMs = clientLogoCellStepMs * (clientLogoCellCount - 1) + clientLogoCellTransitionMs;
+const industrySetHoldMs = 4600;
+const industryCellTransitionMs = 1500;
+const industryCellWipeMs = industryCellTransitionMs / 2;
+const industryCellStepMs = 420;
+const industryVisibleCellCount = 6;
+const industrySetTransitionMs = industryCellStepMs * (industryVisibleCellCount - 1) + industryCellTransitionMs;
 const humanAiBentoTiles = [
   { id: "organic", className: "human-ai-bento-tile--organic", src: figmaAsset("human-ai-bento/01-organic.jpg") },
   { id: "code", className: "human-ai-bento-tile--code", src: figmaAsset("human-ai-bento/02-code.jpg") },
@@ -86,14 +154,16 @@ const humanAiBentoTiles = [
   { id: "writing", className: "human-ai-bento-tile--writing", src: figmaAsset("human-ai-bento/07-writing.jpg") },
   { id: "locker", className: "human-ai-bento-tile--locker", src: figmaAsset("human-ai-bento/08-package-locker.jpg") }
 ] as const;
-const workSequenceHoldMs = 920;
-const workSequenceTransitionMs = 620;
+const workSequenceHoldMs = 1100;
+const workSequenceTransitionMs = 700;
 const workSequenceStepMs = workSequenceHoldMs + workSequenceTransitionMs;
 
 const themeAssets = {
   light: {
     headerLogo: figmaAsset("dt-logo.svg"),
     footerLogo: figmaAsset("footer-logo.svg"),
+    navCollapsed: figmaAsset("nav-menu-white-collapsed.svg"),
+    navExpanded: figmaAsset("nav-menu-white.svg"),
     sunIcon: figmaAsset("theme-light-sun.svg"),
     toggle: figmaAsset("theme-light-toggle.svg"),
     moonIcon: figmaAsset("theme-light-moon.svg")
@@ -101,6 +171,8 @@ const themeAssets = {
   dark: {
     headerLogo: figmaAsset("dt-logo-dark.svg"),
     footerLogo: figmaAsset("footer-logo-dark.svg"),
+    navCollapsed: figmaAsset("nav-menu-black-collapsed.svg"),
+    navExpanded: figmaAsset("nav-menu-black.svg"),
     sunIcon: figmaAsset("theme-dark-sun.svg"),
     toggle: figmaAsset("theme-dark-toggle.svg"),
     moonIcon: figmaAsset("theme-dark-moon.svg")
@@ -110,7 +182,6 @@ const themeAssets = {
 type TrustedLogo = {
   src: Record<ThemeMode, string>;
   alt: string;
-  variant?: "cell" | "mark";
 };
 
 type IndustryItem = {
@@ -118,57 +189,135 @@ type IndustryItem = {
   label: string;
 };
 
+type CenterWipePhase = "idle" | "out" | "in";
+
+const trustedLogoAsset = (setName: string, fileName: string) => figmaAsset("client-logos/" + setName + "/" + fileName);
+
+const trustedLogo = (
+  lightSetName: string,
+  lightFileName: string,
+  alt: string,
+  darkSetName = lightSetName,
+  darkFileName = lightFileName
+): TrustedLogo => ({
+  src: {
+    light: trustedLogoAsset(lightSetName, lightFileName),
+    dark: trustedLogoAsset(darkSetName, darkFileName)
+  },
+  alt
+});
+
 const trustedLogoSets: TrustedLogo[][] = [
   [
-    { src: { light: figmaAsset("client-01.svg"), dark: figmaAsset("client-01-dark.svg") }, alt: "SymphonyAI" },
-    { src: { light: figmaAsset("client-02.svg"), dark: figmaAsset("client-02-dark.svg") }, alt: "Pitney Bowes" },
-    { src: { light: figmaAsset("client-03.svg"), dark: figmaAsset("client-03-dark.svg") }, alt: "Prometric" },
-    { src: { light: figmaAsset("client-04.svg"), dark: figmaAsset("client-04-dark.svg") }, alt: "Diebold Nixdorf" },
-    { src: { light: figmaAsset("client-05.svg"), dark: figmaAsset("client-05-dark.svg") }, alt: "Integrify" },
-    { src: { light: figmaAsset("client-06.svg"), dark: figmaAsset("client-06-dark.svg") }, alt: "WareIQ" }
+    trustedLogo("set-1", "SymphonyAI.svg", "SymphonyAI", "set-6"),
+    trustedLogo("set-1", "PB.svg", "Pitney Bowes", "set-6"),
+    trustedLogo("set-1", "Prometric.svg", "Prometric", "set-6"),
+    trustedLogo("set-1", "DN.svg", "Diebold Nixdorf", "set-6"),
+    trustedLogo("set-1", "Integritty.svg", "Integritty", "set-6"),
+    trustedLogo("set-1", "WareIQ.svg", "WareIQ", "set-6"),
+    trustedLogo("set-1", "Absolute.svg", "Absolute", "set-6"),
+    trustedLogo("set-1", "GIZ.svg", "GIZ", "set-6"),
+    trustedLogo("set-1", "Lybrate.svg", "Lybrate", "set-6"),
+    trustedLogo("set-1", "KMG.svg", "KMG", "set-6"),
+    trustedLogo("set-1", "Safebay.svg", "Safebay", "set-6"),
+    trustedLogo("set-1", "Enphase.svg", "Enphase", "set-6"),
+    trustedLogo("set-1", "Vitran.svg", "Vitran.ai", "set-6"),
+    trustedLogo("set-1", "AC.svg", "Asian Corporation", "set-6"),
+    trustedLogo("set-1", "GreenStory.svg", "GreenStory", "set-6")
   ],
   [
-    { src: { light: figmaAsset("client-set2-01.svg"), dark: figmaAsset("client-set2-01-dark.svg") }, alt: "Absolute" },
-    { src: { light: figmaAsset("client-set2-02.svg"), dark: figmaAsset("client-set2-02-dark.svg") }, alt: "GIZ" },
-    { src: { light: figmaAsset("client-set2-03.svg"), dark: figmaAsset("client-set2-03-dark.svg") }, alt: "Lybrate" },
-    { src: { light: figmaAsset("client-set2-04.svg"), dark: figmaAsset("client-set2-04-dark.svg") }, alt: "KMG" },
-    { src: { light: figmaAsset("client-set2-05.svg"), dark: figmaAsset("client-set2-05-dark.svg") }, alt: "Safebay" },
-    { src: { light: figmaAsset("client-set2-06.svg"), dark: figmaAsset("client-set2-06-dark.svg") }, alt: "Enphase" }
+    trustedLogo("set-2", "Gutenberg.svg", "Gutenberg", "set-7"),
+    trustedLogo("set-2", "FFC.svg", "Future Food Cast", "set-7"),
+    trustedLogo("set-2", "Gatefm.svg", "GateFM", "set-7"),
+    trustedLogo("set-2", "NFTK.svg", "NFT Kreator", "set-7"),
+    trustedLogo("set-2", "CoFrsh.svg", "CoFrsh", "set-7"),
+    trustedLogo("set-2", "Biodiversity.svg", "Biodiversity", "set-7"),
+    trustedLogo("set-2", "CURD.svg", "CURD", "set-7"),
+    trustedLogo("set-2", "CT.svg", "Crosstower", "set-7"),
+    trustedLogo("set-2", "Kreatoverse.svg", "Kreatoverse", "set-7"),
+    trustedLogo("set-2", "Fulton.svg", "Fulton County", "set-7"),
+    trustedLogo("set-2", "SymphonyAI.svg", "SymphonyAI", "set-7"),
+    trustedLogo("set-2", "PB.svg", "Pitney Bowes", "set-7"),
+    trustedLogo("set-2", "Prometric.svg", "Prometric", "set-7"),
+    trustedLogo("set-2", "DN.svg", "Diebold Nixdorf", "set-7"),
+    trustedLogo("set-2", "Integritty.svg", "Integritty", "set-7")
   ],
   [
-    { src: { light: figmaAsset("client-set3-01.svg"), dark: figmaAsset("client-set3-01-dark.svg") }, alt: "Vitran" },
-    { src: { light: figmaAsset("client-set3-02.svg"), dark: figmaAsset("client-set3-02-dark.svg") }, alt: "Greenstory" },
-    { src: { light: figmaAsset("client-set3-03.svg"), dark: figmaAsset("client-set3-03-dark.svg") }, alt: "Asian Corporation" },
-    { src: { light: figmaAsset("client-set3-04.svg"), dark: figmaAsset("client-set3-04-dark.svg") }, alt: "Gutenberg" },
-    { src: { light: figmaAsset("client-set3-05.svg"), dark: figmaAsset("client-set3-05-dark.svg") }, alt: "Future Food Cast" },
-    { src: { light: figmaAsset("client-set3-06.svg"), dark: figmaAsset("client-set3-06-dark.svg") }, alt: "GateFM" }
+    trustedLogo("set-3", "WareIQ.svg", "WareIQ", "set-8"),
+    trustedLogo("set-3", "Absolute.svg", "Absolute", "set-8"),
+    trustedLogo("set-3", "GIZ.svg", "GIZ", "set-8"),
+    trustedLogo("set-3", "Lybrate.svg", "Lybrate", "set-8"),
+    trustedLogo("set-3", "KMG.svg", "KMG", "set-8"),
+    trustedLogo("set-3", "Safebay.svg", "Safebay", "set-8"),
+    trustedLogo("set-3", "Enphase.svg", "Enphase", "set-8"),
+    trustedLogo("set-3", "Vitran.svg", "Vitran.ai", "set-8"),
+    trustedLogo("set-3", "AC.svg", "Asian Corporation", "set-8"),
+    trustedLogo("set-3", "GreenStory.svg", "GreenStory", "set-8"),
+    trustedLogo("set-3", "Gutenberg.svg", "Gutenberg", "set-8"),
+    trustedLogo("set-3", "FFC.svg", "Future Food Cast", "set-8"),
+    trustedLogo("set-3", "Gatefm.svg", "GateFM", "set-8"),
+    trustedLogo("set-3", "NFTK.svg", "NFT Kreator", "set-8"),
+    trustedLogo("set-3", "CoFrsh.svg", "CoFrsh", "set-8")
   ],
   [
-    { src: { light: figmaAsset("client-set4-01.svg"), dark: figmaAsset("client-set4-01-dark.svg") }, alt: "NFT Kreator" },
-    { src: { light: figmaAsset("client-set4-02.svg"), dark: figmaAsset("client-set4-02-dark.svg") }, alt: "CoFrsh" },
-    { src: { light: figmaAsset("client-set4-03.svg"), dark: figmaAsset("client-set4-03-dark.svg") }, alt: "Curd" },
-    { src: { light: figmaAsset("client-set4-04.svg"), dark: figmaAsset("client-set4-04-dark.svg") }, alt: "Crosstower" },
-    { src: { light: figmaAsset("client-set4-05.svg"), dark: figmaAsset("client-set4-05-dark.svg") }, alt: "Kreatoverse" },
-    { src: { light: figmaAsset("client-set4-06-fulton.svg"), dark: figmaAsset("client-set4-06-fulton-dark.svg") }, alt: "Fulton", variant: "mark" }
+    trustedLogo("set-4", "Biodiversity.svg", "Biodiversity", "set-9"),
+    trustedLogo("set-4", "CURD.svg", "CURD", "set-9"),
+    trustedLogo("set-4", "CT.svg", "Crosstower", "set-9"),
+    trustedLogo("set-4", "Kreatoverse.svg", "Kreatoverse", "set-9"),
+    trustedLogo("set-4", "Fulton.svg", "Fulton County", "set-9"),
+    trustedLogo("set-4", "SymphonyAI.svg", "SymphonyAI", "set-9"),
+    trustedLogo("set-4", "PB.svg", "Pitney Bowes", "set-9"),
+    trustedLogo("set-4", "Prometric.svg", "Prometric", "set-9"),
+    trustedLogo("set-4", "DN.svg", "Diebold Nixdorf", "set-9"),
+    trustedLogo("set-4", "Integritty.svg", "Integritty", "set-9"),
+    trustedLogo("set-4", "WareIQ.svg", "WareIQ", "set-9"),
+    trustedLogo("set-4", "Absolute.svg", "Absolute", "set-9"),
+    trustedLogo("set-4", "GIZ.svg", "GIZ", "set-9"),
+    trustedLogo("set-4", "Lybrate.svg", "Lybrate", "set-9"),
+    trustedLogo("set-4", "KMG.svg", "KMG", "set-9")
+  ],
+  [
+    trustedLogo("set-5", "Safebay.svg", "Safebay", "set-10"),
+    trustedLogo("set-5", "Enphase.svg", "Enphase", "set-10"),
+    trustedLogo("set-5", "Vitran.svg", "Vitran.ai", "set-10"),
+    trustedLogo("set-5", "AC.svg", "Asian Corporation", "set-10"),
+    trustedLogo("set-5", "GreenStory.svg", "GreenStory", "set-10"),
+    trustedLogo("set-5", "Gutenberg.svg", "Gutenberg", "set-10"),
+    trustedLogo("set-5", "FFC.svg", "Future Food Cast", "set-10"),
+    trustedLogo("set-5", "Gatefm.svg", "GateFM", "set-10"),
+    trustedLogo("set-5", "NFTK.svg", "NFT Kreator", "set-10"),
+    trustedLogo("set-5", "CoFrsh.svg", "CoFrsh", "set-10"),
+    trustedLogo("set-5", "Biodiversity.svg", "Biodiversity", "set-10"),
+    trustedLogo("set-5", "CURD.svg", "CURD", "set-10"),
+    trustedLogo("set-5", "CT.svg", "Crosstower", "set-10"),
+    trustedLogo("set-5", "Kreatoverse.svg", "Kreatoverse", "set-10"),
+    trustedLogo("set-5", "Fulton.svg", "Fulton County", "set-10")
   ]
 ];
 
+const industryAsset = (fileName: string) => figmaAsset(`industries/${fileName}`);
+
+const industryLogo = (fileName: string, label: string): IndustryItem => ({
+  src: { light: industryAsset(fileName), dark: industryAsset(fileName) },
+  label
+});
+
 const industrySets: IndustryItem[][] = [
   [
-    { src: { light: figmaAsset("industry-agriculture.svg"), dark: figmaAsset("industry-agriculture-dark.svg") }, label: "Agriculture & Farming" },
-    { src: { light: figmaAsset("industry-ai.svg"), dark: figmaAsset("industry-ai-dark.svg") }, label: "Artificial Intelligence" },
-    { src: { light: figmaAsset("industry-banking.svg"), dark: figmaAsset("industry-banking-dark.svg") }, label: "Banking & Finance" },
-    { src: { light: figmaAsset("industry-clean-energy.svg"), dark: figmaAsset("industry-clean-energy-dark.svg") }, label: "Clean Energy" },
-    { src: { light: figmaAsset("industry-ecom-logistics.svg"), dark: figmaAsset("industry-ecom-logistics-dark.svg") }, label: "E-com & Logistics" },
-    { src: { light: figmaAsset("industry-ed-tech.svg"), dark: figmaAsset("industry-ed-tech-dark.svg") }, label: "Ed-Tech" }
+    industryLogo("agriculture-farming.svg", "Agriculture & Farming"),
+    industryLogo("artificial-intelligence.svg", "Artificial Intelligence"),
+    industryLogo("banking-finance.svg", "Banking & Finance"),
+    industryLogo("clean-energy.svg", "Clean Energy"),
+    industryLogo("e-com-logistics.svg", "E-com & Logistics"),
+    industryLogo("ed-tech.svg", "Ed-Tech")
   ],
   [
-    { src: { light: figmaAsset("industry-food.svg"), dark: figmaAsset("industry-food-dark.svg") }, label: "Food & Beverage" },
-    { src: { light: figmaAsset("industry-retail.svg"), dark: figmaAsset("industry-retail-dark.svg") }, label: "Retail & Distribution" },
-    { src: { light: figmaAsset("industry-sap.svg"), dark: figmaAsset("industry-sap-dark.svg") }, label: "SAP Solutions" },
-    { src: { light: figmaAsset("industry-shipping.svg"), dark: figmaAsset("industry-shipping-dark.svg") }, label: "Shipping and Mailing" },
-    { src: { light: figmaAsset("industry-sustainability.svg"), dark: figmaAsset("industry-sustainability-dark.svg") }, label: "Sustainability" },
-    { src: { light: figmaAsset("industry-web3-ai-tech.svg"), dark: figmaAsset("industry-web3-ai-tech-dark.svg") }, label: "Web3 & AI Tech" }
+    industryLogo("food-beverage.svg", "Food & Beverage"),
+    industryLogo("retail-distribution.svg", "Retail & Distribution"),
+    industryLogo("sap.svg", "SAP"),
+    industryLogo("shipping-mailing.svg", "Shipping & Mailing"),
+    industryLogo("sustainability.svg", "Sustainability"),
+    industryLogo("web3-ai-tech.svg", "Web3 & AI Tech")
   ]
 ];
 
@@ -200,29 +349,68 @@ function ThemeControls({ theme, onToggle }: { theme: ThemeMode; onToggle: () => 
   );
 }
 
+function ClientLogoCell({
+  logo,
+  theme,
+  sequenceIndex
+}: {
+  logo: TrustedLogo;
+  theme: ThemeMode;
+  sequenceIndex: number;
+}) {
+  const [currentLogo, setCurrentLogo] = useState(logo);
+  const [wipePhase, setWipePhase] = useState<CenterWipePhase>("idle");
+
+  useEffect(() => {
+    if (currentLogo.src[theme] === logo.src[theme]) {
+      return undefined;
+    }
+
+    const startDelay = sequenceIndex * clientLogoCellStepMs;
+    const timers = [
+      window.setTimeout(() => setWipePhase("out"), startDelay),
+      window.setTimeout(() => {
+        setCurrentLogo(logo);
+        setWipePhase("in");
+      }, startDelay + clientLogoCellWipeMs),
+      window.setTimeout(() => setWipePhase("idle"), startDelay + clientLogoCellTransitionMs)
+    ];
+
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [currentLogo, logo, sequenceIndex, theme]);
+
+  return (
+    <div className="trusted-logo-cell">
+      <span className="client-logo-frame">
+        <span className={`client-logo-layer client-logo-layer--${wipePhase === "idle" ? "current" : wipePhase}`}>
+          <img className="client-logo-image" src={currentLogo.src[theme]} alt={currentLogo.alt} draggable={false} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
 export function ClientLogoStrip({ theme }: { theme: ThemeMode }) {
   const [activeLogoSetIndex, setActiveLogoSetIndex] = useState(0);
-  const [previousLogoSetIndex, setPreviousLogoSetIndex] = useState(0);
   const [isLogoTransitioning, setIsLogoTransitioning] = useState(false);
   const [isLogoPaused, setIsLogoPaused] = useState(false);
   const activeLogoSet = trustedLogoSets[activeLogoSetIndex];
-  const previousLogoSet = trustedLogoSets[previousLogoSetIndex];
+  const canRotateLogos = trustedLogoSets.length > 1;
 
   useEffect(() => {
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    if (reducedMotionQuery.matches || isLogoPaused || isLogoTransitioning) {
+    if (!canRotateLogos || reducedMotionQuery.matches || isLogoPaused || isLogoTransitioning) {
       return undefined;
     }
 
     const rotationTimer = window.setTimeout(() => {
-      setPreviousLogoSetIndex(activeLogoSetIndex);
       setActiveLogoSetIndex((currentIndex) => (currentIndex + 1) % trustedLogoSets.length);
       setIsLogoTransitioning(true);
-    }, rotatingSetHoldMs);
+    }, clientLogoSetHoldMs);
 
     return () => window.clearTimeout(rotationTimer);
-  }, [activeLogoSetIndex, isLogoPaused, isLogoTransitioning]);
+  }, [activeLogoSetIndex, canRotateLogos, isLogoPaused, isLogoTransitioning]);
 
   useEffect(() => {
     if (!isLogoTransitioning) {
@@ -231,15 +419,14 @@ export function ClientLogoStrip({ theme }: { theme: ThemeMode }) {
 
     const transitionTimer = window.setTimeout(() => {
       setIsLogoTransitioning(false);
-      setPreviousLogoSetIndex(activeLogoSetIndex);
-    }, rotatingSetTransitionMs);
+    }, clientLogoSetTransitionMs);
 
     return () => window.clearTimeout(transitionTimer);
-  }, [activeLogoSetIndex, isLogoTransitioning]);
+  }, [isLogoTransitioning]);
 
   return (
     <div
-      className="motion-trusted-strip trusted-logo-strip"
+      className={`motion-trusted-strip trusted-logo-strip${isLogoPaused ? " is-paused" : ""}`}
       aria-label="Trusted company logos"
       onMouseEnter={() => setIsLogoPaused(true)}
       onMouseMove={() => setIsLogoPaused(true)}
@@ -248,39 +435,184 @@ export function ClientLogoStrip({ theme }: { theme: ThemeMode }) {
       onBlur={() => setIsLogoPaused(false)}
     >
       {activeLogoSet.map((logo, index) => (
-        <div
-          key={`trusted-logo-cell-${index}`}
-          className={`motion-trusted-logo motion-stagger-item trusted-logo-cell relative flex h-20 items-center justify-center overflow-hidden ${logo.variant === "mark" ? "trusted-logo-cell--mark" : ""}`}
-          style={motionDelay(`${110 + index * 65}ms`)}
-          onPointerEnter={() => setIsLogoPaused(true)}
-          onPointerMove={() => setIsLogoPaused(true)}
-          onPointerDown={() => setIsLogoPaused(true)}
-          onPointerLeave={() => setIsLogoPaused(false)}
-        >
-          {isLogoTransitioning ? (
-            <img
-              className={`trusted-logo-image trusted-logo-image--out ${previousLogoSet[index].variant === "mark" ? "trusted-logo-image--mark" : "trusted-logo-image--cell"}`}
-              src={previousLogoSet[index].src[theme]}
-              alt=""
-              aria-hidden="true"
-              style={motionDelay(`${index * rotatingCellStepMs}ms`)}
-            />
-          ) : null}
-          <img
-            className={`trusted-logo-image ${isLogoTransitioning ? "trusted-logo-image--in" : "trusted-logo-image--current"} ${logo.variant === "mark" ? "trusted-logo-image--mark" : "trusted-logo-image--cell"}`}
-            src={logo.src[theme]}
-            alt={logo.alt}
-            style={motionDelay(`${index * rotatingCellStepMs}ms`)}
-          />
-        </div>
+        <ClientLogoCell
+          key={index}
+          logo={logo}
+          theme={theme}
+          sequenceIndex={index}
+        />
       ))}
     </div>
   );
 }
 
+export function BottomFloatingNav({ theme, onToggleTheme }: { theme: ThemeMode; onToggleTheme: () => void }) {
+  const navRef = useRef<HTMLElement | null>(null);
+  const scrollStopTimerRef = useRef<number | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isScrolling, setIsScrolling] = useState(false);
+
+  useEffect(() => {
+    const header = document.querySelector<HTMLElement>("[data-site-header]");
+
+    if (!header) {
+      return undefined;
+    }
+
+    const clearScrollStopTimer = () => {
+      if (scrollStopTimerRef.current !== null) {
+        window.clearTimeout(scrollStopTimerRef.current);
+        scrollStopTimerRef.current = null;
+      }
+    };
+
+    const updateVisibility = () => {
+      const headerBottom = header.getBoundingClientRect().bottom;
+      const nextVisible = headerBottom <= 0;
+      setIsVisible(nextVisible);
+
+      if (!nextVisible) {
+        clearScrollStopTimer();
+        setIsExpanded(false);
+        setIsScrolling(false);
+      }
+    };
+
+    const handleScroll = () => {
+      const headerBottom = header.getBoundingClientRect().bottom;
+      const nextVisible = headerBottom <= 0;
+      setIsVisible(nextVisible);
+
+      if (!nextVisible) {
+        clearScrollStopTimer();
+        setIsExpanded(false);
+        setIsScrolling(false);
+        return;
+      }
+
+      setIsExpanded(false);
+      setIsScrolling(true);
+      clearScrollStopTimer();
+      scrollStopTimerRef.current = window.setTimeout(() => {
+        setIsScrolling(false);
+        scrollStopTimerRef.current = null;
+      }, 800);
+    };
+
+    updateVisibility();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+
+    return () => {
+      clearScrollStopTimer();
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", updateVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isVisible) {
+      return undefined;
+    }
+
+    const nav = navRef.current;
+    const canHover = window.matchMedia("(hover: hover)").matches;
+
+    if (!nav || !canHover) {
+      return undefined;
+    }
+
+    const proximity = 130;
+    const handlePointerMove = (event: PointerEvent) => {
+      const rect = nav.getBoundingClientRect();
+      const dx = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
+      const dy = Math.max(rect.top - event.clientY, 0, event.clientY - rect.bottom);
+      setIsExpanded(Math.hypot(dx, dy) < proximity);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    return () => window.removeEventListener("pointermove", handlePointerMove);
+  }, [isVisible]);
+
+  useEffect(() => {
+    if (!isExpanded) {
+      return undefined;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const nav = navRef.current;
+      if (nav && !nav.contains(event.target as Node)) {
+        setIsExpanded(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [isExpanded]);
+
+  const handleTouchCollapsedToggle = () => {
+    if (window.matchMedia("(hover: none)").matches && isVisible && !isExpanded) {
+      setIsExpanded(true);
+    }
+  };
+
+  return (
+    <nav
+      ref={navRef}
+      className={`bottom-floating-nav${isVisible ? " is-visible" : ""}${isExpanded ? " is-expanded" : ""}${isScrolling ? " is-scrolling" : ""}`}
+      aria-label="Floating navigation"
+      aria-hidden={!isVisible}
+      onClick={handleTouchCollapsedToggle}
+      onFocus={() => setIsExpanded(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setIsExpanded(false);
+        }
+      }}
+    >
+      <img
+        className="bottom-floating-nav__collapsed-shell"
+        src={themeAssets[theme].navCollapsed}
+        alt=""
+        aria-hidden="true"
+      />
+      <div className="bottom-floating-nav__expanded-shell-wrap" aria-hidden={!isExpanded}>
+        <img
+          className="bottom-floating-nav__expanded-shell"
+          src={themeAssets[theme].navExpanded}
+          alt=""
+          aria-hidden="true"
+        />
+        <div className="bottom-floating-nav__hitareas">
+          <a className="bottom-floating-nav__hitarea bottom-floating-nav__hitarea--brand" href="/" aria-label="Design Tribe home" />
+          <a className="bottom-floating-nav__hitarea bottom-floating-nav__hitarea--services" href="/services/branding" aria-label="Services" />
+          <a className="bottom-floating-nav__hitarea bottom-floating-nav__hitarea--work" href="/#work" aria-label="Work" />
+          <a className="bottom-floating-nav__hitarea bottom-floating-nav__hitarea--about" href="/#about" aria-label="About Us" />
+          <button
+            type="button"
+            className="bottom-floating-nav__hitarea bottom-floating-nav__hitarea--theme"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onToggleTheme();
+            }}
+            aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+          />
+          <a className="bottom-floating-nav__hitarea bottom-floating-nav__hitarea--cta" href="/#contact" aria-label="Get Started" />
+        </div>
+      </div>
+    </nav>
+  );
+}
+
 export function Header({ theme, onToggleTheme }: { theme: ThemeMode; onToggleTheme: () => void }) {
   return (
-    <header className="site-header motion-fade-down h-[54px]" data-motion-on-load="fade-down">
+    <header className="site-header motion-fade-down h-[54px]" data-site-header data-motion-on-load="fade-down">
       <div className={`${containerClass} relative h-[54px]`}>
         <a className="absolute left-0 top-0 block h-[54px] w-[202.145px]" href="/" aria-label="Design Tribe home">
           <HeaderLogo theme={theme} />
@@ -334,8 +666,8 @@ function ServiceCard({ title, copy, visualImages = [], motionClassName = "", mot
         {title}
       </h3>
       <p className="card-copy mt-2 w-full whitespace-pre-line text-base font-normal leading-[24.8px] tracking-[-0.02em]">{copy}</p>
-      <div className="visual-panel visual-panel--image-stack mt-4 h-[536px] w-full max-md:h-[360px]" aria-hidden="true">
-        {visualImages.length > 0 ? <CinematicImageStack images={visualImages} /> : null}
+      <div className="visual-panel visual-panel--image-stack mt-4 h-[536px] w-full max-md:h-[360px]" data-parallax-speed="0.14" aria-hidden="true">
+        {visualImages.length > 0 ? <CinematicImageStack images={visualImages} cycleOnHover /> : null}
       </div>
     </article>
   );
@@ -435,16 +767,16 @@ function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
             return getComputedStyle(homepage ?? document.documentElement).getPropertyValue("--text-primary").trim() || "#0f0f0f";
           };
 
-          const renderHandoff = (rawProgress: number) => {
+          const renderHandoff = (rawProgress: number, isActive: boolean) => {
             const progress = clamp01(rawProgress);
             const eased = easeProgress(progress);
             const fontSize = 32;
             const lineHeight = 40;
             const colorProgress = clamp01((progress - 0.54) / 0.36);
             const color = gsap.utils.interpolate(getStartColor(), "#ffffff", colorProgress);
-            const isMoving = progress > 0;
-            const overlayAlpha = isMoving ? 1 : 0;
-            const sourceVisibility = isMoving ? 0 : 1;
+            const isMoving = progress > 0.001;
+            const overlayAlpha = isActive && isMoving ? 1 : 0;
+            const sourceVisibility = isActive ? (isMoving ? 0 : 1) : 1;
             const blockTop = window.innerHeight / 2 - lineHeight;
 
             gsap.set([guidedHandoff, poweredHandoff], {
@@ -473,9 +805,12 @@ function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
             end: "top top",
             scrub: true,
             invalidateOnRefresh: true,
-            onRefresh: (self) => renderHandoff(self.progress),
-            onUpdate: (self) => renderHandoff(self.progress),
-            onLeave: () => gsap.set(handoff, { autoAlpha: 0 }),
+            onRefresh: (self) => renderHandoff(self.progress, self.isActive),
+            onUpdate: (self) => renderHandoff(self.progress, self.isActive),
+            onLeave: () => {
+              gsap.set(handoff, { autoAlpha: 1, scale: 1 });
+              gsap.set(introSourceElements, { autoAlpha: 0 });
+            },
             onLeaveBack: () => {
               gsap.set(handoff, { autoAlpha: 0 });
               gsap.set(introSourceElements, { autoAlpha: 1 });
@@ -492,7 +827,15 @@ function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
             scrub: true,
             pin: true,
             anticipatePin: 1,
-            invalidateOnRefresh: true
+            invalidateOnRefresh: true,
+            onRefresh: (self) => {
+              if (self.progress > 0 && (!self.isActive || self.progress >= 0.9)) {
+                gsap.set(handoff, { autoAlpha: 0, scale: 1.06 });
+              }
+            },
+            onEnter: () => gsap.set(handoff, { autoAlpha: 1, scale: 1 }),
+            onEnterBack: () => gsap.set(handoff, { autoAlpha: 1, scale: 1 }),
+            onLeave: () => gsap.set(handoff, { autoAlpha: 0, scale: 1.06 })
           }
         });
 
@@ -507,13 +850,26 @@ function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
           0
         );
 
+        galleryTimeline.fromTo(
+          handoff,
+          { autoAlpha: 1, scale: 1 },
+          {
+            scale: 1.06,
+            duration: 0.82,
+            immediateRender: false,
+            transformOrigin: "50% 50%"
+          },
+          0
+        );
+
         galleryTimeline.to(
           handoff,
           {
             autoAlpha: 0,
-            duration: 0.06
+            duration: 0.18,
+            immediateRender: false
           },
-          0
+          0.82
         );
 
         gsap.to(revealItems, {
@@ -548,7 +904,7 @@ function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
   return (
     <section
       ref={motionRef}
-      className={`${containerClass} human-ai-scroll-section mt-40 max-md:mt-24`}
+      className={`${containerClass} human-ai-scroll-section mt-[240px] max-md:mt-24`}
       aria-labelledby="human-ai-title"
       data-motion-reveal="human-ai"
       data-motion-state="idle"
@@ -562,7 +918,7 @@ function HumanAiBentoSection({ motionRef }: MotionSectionProps) {
         <div ref={galleryRef} className="human-ai-bento-gallery" aria-hidden="true">
           {humanAiBentoTiles.map((tile) => (
             <div key={tile.src} className={`human-ai-bento-tile ${tile.className}`} data-bento-tile={tile.id}>
-              <img src={tile.src} alt="" draggable={false} loading="lazy" decoding="async" />
+              <img src={tile.src} alt="" draggable={false} loading="eager" decoding="async" fetchPriority="high" />
             </div>
           ))}
         </div>
@@ -628,32 +984,65 @@ function ProcessRow({ number, title, copy, isActive = false, onSelect, motionCla
 function IndustryImage({
   item,
   theme,
-  state,
-  motionStyle
+  phase
 }: {
   item: IndustryItem;
   theme: ThemeMode;
-  state: "current" | "in" | "out";
-  motionStyle?: CSSProperties;
+  phase: CenterWipePhase;
+}) {
+  const layerState = phase === "idle" ? "current" : phase;
+
+  return (
+    <span className={`industry-logo-layer industry-logo-layer--${layerState}`}>
+      <img
+        className="industry-logo-image"
+        src={item.src[theme]}
+        alt={item.label}
+        draggable={false}
+      />
+    </span>
+  );
+}
+
+function IndustryCell({
+  item,
+  theme,
+  sequenceIndex,
+  phase
+}: {
+  item: IndustryItem;
+  theme: ThemeMode;
+  sequenceIndex: number;
+  phase: CenterWipePhase;
 }) {
   return (
-    <img
-      className={`trusted-logo-image industry-image trusted-logo-image--${state} trusted-logo-image--cell`}
-      src={item.src[theme]}
-      alt={state === "out" ? "" : item.label}
-      aria-hidden={state === "out" ? "true" : undefined}
-      style={motionStyle}
-    />
+    <article
+      className="motion-opacity-item motion-stagger-item industry-chip relative flex h-20 items-center justify-center overflow-hidden text-center"
+      style={motionDelay(`${110 + sequenceIndex * 35}ms`)}
+      aria-label={item.label}
+    >
+      <span className="industry-logo-frame">
+        <IndustryImage item={item} theme={theme} phase={phase} />
+      </span>
+    </article>
   );
 }
 
 export function IndustryStrip({ theme }: { theme: ThemeMode }) {
   const [activeIndustrySetIndex, setActiveIndustrySetIndex] = useState(0);
-  const [previousIndustrySetIndex, setPreviousIndustrySetIndex] = useState(0);
+  const [renderedIndustryItems, setRenderedIndustryItems] = useState<IndustryItem[]>(() => industrySets[0]);
+  const [industryPhases, setIndustryPhases] = useState<CenterWipePhase[]>(() =>
+    industrySets[0].map(() => "idle")
+  );
   const [isIndustryTransitioning, setIsIndustryTransitioning] = useState(false);
   const [isIndustryPaused, setIsIndustryPaused] = useState(false);
-  const activeIndustrySet = industrySets[activeIndustrySetIndex];
-  const previousIndustrySet = industrySets[previousIndustrySetIndex];
+  const industryTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      industryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
 
   useEffect(() => {
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -663,26 +1052,54 @@ export function IndustryStrip({ theme }: { theme: ThemeMode }) {
     }
 
     const rotationTimer = window.setTimeout(() => {
-      setPreviousIndustrySetIndex(activeIndustrySetIndex);
-      setActiveIndustrySetIndex((currentIndex) => (currentIndex + 1) % industrySets.length);
+      const nextSetIndex = (activeIndustrySetIndex + 1) % industrySets.length;
+      const nextSet = industrySets[nextSetIndex];
+
+      industryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      industryTimersRef.current = [];
       setIsIndustryTransitioning(true);
-    }, rotatingSetHoldMs);
+
+      nextSet.forEach((nextItem, index) => {
+        const startDelay = index * industryCellStepMs;
+
+        industryTimersRef.current.push(
+          window.setTimeout(() => {
+            setIndustryPhases((currentPhases) =>
+              currentPhases.map((phase, phaseIndex) => (phaseIndex === index ? "out" : phase))
+            );
+          }, startDelay)
+        );
+
+        industryTimersRef.current.push(
+          window.setTimeout(() => {
+            setRenderedIndustryItems((currentItems) =>
+              currentItems.map((currentItem, itemIndex) => (itemIndex === index ? nextItem : currentItem))
+            );
+            setIndustryPhases((currentPhases) =>
+              currentPhases.map((phase, phaseIndex) => (phaseIndex === index ? "in" : phase))
+            );
+          }, startDelay + industryCellWipeMs)
+        );
+
+        industryTimersRef.current.push(
+          window.setTimeout(() => {
+            setIndustryPhases((currentPhases) =>
+              currentPhases.map((phase, phaseIndex) => (phaseIndex === index ? "idle" : phase))
+            );
+          }, startDelay + industryCellTransitionMs)
+        );
+      });
+
+      industryTimersRef.current.push(
+        window.setTimeout(() => {
+          setActiveIndustrySetIndex(nextSetIndex);
+          setIsIndustryTransitioning(false);
+        }, industrySetTransitionMs)
+      );
+    }, industrySetHoldMs);
 
     return () => window.clearTimeout(rotationTimer);
   }, [activeIndustrySetIndex, isIndustryPaused, isIndustryTransitioning]);
-
-  useEffect(() => {
-    if (!isIndustryTransitioning) {
-      return undefined;
-    }
-
-    const transitionTimer = window.setTimeout(() => {
-      setIsIndustryTransitioning(false);
-      setPreviousIndustrySetIndex(activeIndustrySetIndex);
-    }, rotatingSetTransitionMs);
-
-    return () => window.clearTimeout(transitionTimer);
-  }, [activeIndustrySetIndex, isIndustryTransitioning]);
 
   return (
     <div
@@ -694,37 +1111,18 @@ export function IndustryStrip({ theme }: { theme: ThemeMode }) {
       onFocus={() => setIsIndustryPaused(true)}
       onBlur={() => setIsIndustryPaused(false)}
     >
-      {activeIndustrySet.map((industry, index) => (
-        <article
+      {renderedIndustryItems.map((industry, index) => (
+        <IndustryCell
           key={`industry-cell-${index}`}
-          className="motion-opacity-item motion-stagger-item industry-chip relative flex h-20 items-center justify-center overflow-hidden text-center"
-          style={motionDelay(`${110 + index * 35}ms`)}
-          aria-label={industry.label}
-          onPointerEnter={() => setIsIndustryPaused(true)}
-          onPointerMove={() => setIsIndustryPaused(true)}
-          onPointerDown={() => setIsIndustryPaused(true)}
-          onPointerLeave={() => setIsIndustryPaused(false)}
-        >
-          {isIndustryTransitioning ? (
-            <IndustryImage
-              item={previousIndustrySet[index]}
-              theme={theme}
-              state="out"
-              motionStyle={motionDelay(`${index * rotatingCellStepMs}ms`)}
-            />
-          ) : null}
-          <IndustryImage
-            item={industry}
-            theme={theme}
-            state={isIndustryTransitioning ? "in" : "current"}
-            motionStyle={motionDelay(`${index * rotatingCellStepMs}ms`)}
-          />
-        </article>
+          item={industry}
+          theme={theme}
+          sequenceIndex={index}
+          phase={industryPhases[index] ?? "idle"}
+        />
       ))}
     </div>
   );
 }
-
 function WorkMonitorSequence({
   visual,
   isHovered
@@ -819,22 +1217,16 @@ function WorkMonitorSequence({
 }
 
 function WorkCard({ title, meta, span, visual, motionClassName = "", motionStyle }: WorkItem & MotionProps) {
-  const [isVisualHovered, setIsVisualHovered] = useState(false);
-  const hasMonitorSequence = visual?.type === "monitor-sequence";
   const hasImageStack = visual?.type === "image-stack";
 
   return (
     <article
       className={`${motionClassName} motion-work-card ${
-        hasMonitorSequence ? "motion-work-card--wareiq " : ""
-      }${
         span === "full"
           ? "w-full"
           : "w-[536px] max-w-full"
       }`}
       style={motionStyle}
-      onPointerEnter={hasMonitorSequence ? () => setIsVisualHovered(true) : undefined}
-      onPointerLeave={hasMonitorSequence ? () => setIsVisualHovered(false) : undefined}
     >
       <div className="w-full max-w-full">
         <h3 className="work-title m-0 max-w-full whitespace-nowrap text-[32px] font-normal leading-10 tracking-[-0.02em] max-sm:whitespace-normal max-sm:text-2xl">
@@ -842,11 +1234,8 @@ function WorkCard({ title, meta, span, visual, motionClassName = "", motionStyle
         </h3>
         <p className="work-meta mt-2 text-base font-normal leading-[24.8px] tracking-[-0.02em]">{meta}</p>
       </div>
-      <div className="visual-panel visual-panel--image-stack motion-work-visual mt-4 h-[536px] w-full max-md:h-[360px]" aria-hidden="true">
-        {hasMonitorSequence ? (
-          <WorkMonitorSequence visual={visual} isHovered={isVisualHovered} />
-        ) : null}
-        {hasImageStack ? <CinematicImageStack images={visual.images} /> : null}
+      <div className="visual-panel visual-panel--image-stack motion-work-visual mt-4 h-[536px] w-full max-md:h-[360px]" data-parallax-speed="0.14" aria-hidden="true">
+        {hasImageStack ? <CinematicImageStack images={visual.images} cycleOnHover /> : null}
       </div>
     </article>
   );
@@ -856,7 +1245,7 @@ function CTASection({ motionRef }: MotionSectionProps) {
   return (
     <section
       ref={motionRef}
-      className={`${containerClass} cta-panel motion-fade-up motion-distance-md mt-40 flex items-start justify-between p-20 max-md:mt-24 max-md:flex-col max-md:gap-10 max-md:p-10 max-sm:p-6`}
+      className={`${containerClass} cta-panel motion-fade-up motion-distance-md mt-[240px] flex items-start justify-between p-20 max-md:mt-24 max-md:flex-col max-md:gap-10 max-md:p-10 max-sm:p-6`}
       id="contact"
       aria-labelledby="cta-title"
       data-motion-reveal="cta"
@@ -896,7 +1285,7 @@ export function Footer({ motionRef, theme }: MotionSectionProps & { theme: Theme
   return (
     <footer
       ref={motionRef}
-      className="site-footer pb-20 pt-40"
+      className="site-footer pb-20 pt-[240px]"
       id="about"
       data-motion-reveal="footer"
       data-motion-state="idle"
@@ -1028,32 +1417,34 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
       data-theme={theme}
     >
       <Header theme={theme} onToggleTheme={onToggleTheme} />
+      <BottomFloatingNav theme={theme} onToggleTheme={onToggleTheme} />
       <main>
         <section
-          className={`${containerClass} mt-40 flex flex-col items-start gap-8 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] flex flex-col items-start gap-8 max-md:mt-24`}
           aria-labelledby="hero-title"
         >
           <div className="flex w-[450px] max-w-full flex-col items-start gap-4">
             <p className="hero-eyebrow m-0 inline-block px-4 py-2 text-sm font-normal leading-[21.7px] tracking-[-0.02em]">
               GUIDED BY HUMANS. POWERED BY AI.
             </p>
-            <h1
+            <SplitLineRevealText
+              as="h1"
               id="hero-title"
               className="hero-title m-0 w-full text-5xl font-normal leading-[60px] tracking-[-0.02em] max-sm:text-[40px] max-sm:leading-[50px]"
             >
-              <span className="hero-heading__line motion-hero-line">
-                <span className="motion-hero-line__inner" style={motionDelay("110ms")}>Design that thinks.</span>
-              </span>
-              <span className="hero-heading__line motion-hero-line">
-                <span className="motion-hero-line__inner" style={motionDelay("200ms")}>Work that endures.</span>
-              </span>
-            </h1>
-            <p className="hero-copy m-0 w-full text-base font-normal leading-[24.8px] tracking-[-0.02em]">
+              Design that thinks. Work that endures.
+            </SplitLineRevealText>
+            <SplitLineRevealText
+              as="p"
+              delay={0.18}
+              className="hero-copy m-0 w-full text-base font-normal leading-[24.8px] tracking-[-0.02em]"
+            >
               We are a full-service design studio that brings together strategic rigour, human craft, and deep technical fluency to create brands, products, and experiences that move people and drive lasting business value.
-            </p>
+            </SplitLineRevealText>
           </div>
           <video
             className="visual-panel motion-soft-scale aspect-video w-full object-cover"
+            data-parallax-speed="0.12"
             data-motion-on-load="soft-scale"
             style={motionDelay("260ms")}
             src={heroVideoSrc}
@@ -1069,12 +1460,12 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
 
         <section
           ref={trustedRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           aria-labelledby="trusted-title"
           data-motion-reveal="trusted"
           data-motion-state="idle"
         >
-          <h2 id="trusted-title" className="section-kicker motion-fade-up mb-4 mt-0 text-base font-normal leading-[normal] tracking-[-0.02em]">
+          <h2 id="trusted-title" className="section-kicker motion-fade-up mb-4 mt-0 text-2xl font-normal leading-[30px] tracking-[-0.02em]">
             Trusted by teams across industries
           </h2>
           <ClientLogoStrip theme={theme} />
@@ -1082,7 +1473,7 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
 
         <section
           ref={servicesRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           aria-labelledby="services-title"
           data-motion-reveal="services"
           data-motion-state="idle"
@@ -1131,7 +1522,7 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
 
         <section
           ref={processRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           aria-labelledby="process-title"
           data-motion-reveal="process"
           data-motion-state="idle"
@@ -1181,9 +1572,9 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
                     ))}
                   </div>
                 </div>
-                <div className="visual-panel visual-panel--image-stack h-[536px] w-[536px] max-w-full max-md:h-[360px]" aria-hidden="true">
-                    <CinematicImageStack images={processVisualImages} />
-                  </div>
+                <div className="visual-panel process-visual-panel h-[536px] w-[536px] max-w-full max-md:h-[360px]" data-parallax-speed="0.18" aria-hidden="true">
+                  <ProcessVisualStack images={processVisualImages} activeIndex={activeProcessIndex} />
+                </div>
               </div>
             </div>
           </div>
@@ -1214,7 +1605,7 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
 
         <section
           ref={workRef}
-          className={`${containerClass} mt-40 max-md:mt-24`}
+          className={`${containerClass} mt-[240px] max-md:mt-24`}
           id="work"
           aria-labelledby="work-title"
           data-motion-reveal="work"
@@ -1262,6 +1653,7 @@ function ThemedHomePage({ theme, onToggleTheme }: ThemedHomePageProps) {
 
 export function HomePage() {
   usePageMotionReady();
+  useSoftParallax();
   const [activeTheme, setActiveTheme] = useState<ThemeMode>(() => {
     if (typeof window === "undefined") {
       return "light";

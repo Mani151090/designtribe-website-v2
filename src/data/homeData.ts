@@ -54,9 +54,10 @@ export const heroVisualImages: VisualImage[] = [
 ];
 
 export const processVisualImages: VisualImage[] = [
-  { src: unsplashImage("photo-1552664730-d307ca884978", 1072, 1072), alt: "Strategy workshop in progress" },
-  { src: unsplashImage("photo-1517245386807-bb43f82c33c4", 1072, 1072), alt: "Collaborative planning session" },
-  { src: unsplashImage("photo-1542744173-8e7e53415bb0", 1072, 1072), alt: "Team shaping a project direction" }
+  { src: unsplashImage("photo-1552664730-d307ca884978", 1072, 1072), alt: "Understand - strategy workshop in progress" },
+  { src: unsplashImage("photo-1517245386807-bb43f82c33c4", 1072, 1072), alt: "Shape - collaborative planning session" },
+  { src: unsplashImage("photo-1497366754035-f200968a6e72", 1072, 1072), alt: "Build - focused studio workspace" },
+  { src: unsplashImage("photo-1460925895917-afdab827c52f", 1072, 1072), alt: "Improve - analytics and optimisation review" }
 ];
 
 export const services: Service[] = [
@@ -64,9 +65,9 @@ export const services: Service[] = [
     title: "Branding",
     copy: "We build brands that do more than exist -\nthey captivate, endure, and lead.",
     visualImages: [
-      { src: unsplashImage("photo-1518005020951-eccb494ad742", 1072, 1072), alt: "Cinematic brand architecture detail" },
-      { src: unsplashImage("photo-1500530855697-b586d89ba3ee", 1072, 1072), alt: "Atmospheric brand landscape" },
-      { src: unsplashImage("photo-1497366754035-f200968a6e72", 1072, 1072), alt: "Studio identity system workspace" }
+      { src: figmaAsset("branding-1.jpg"), alt: "Biodiversity branding showcase" },
+      { src: figmaAsset("branding-2.jpg"), alt: "Integritty brand system materials" },
+      { src: figmaAsset("branding-3.jpg"), alt: "Farm to Plate brand poster mockup" }
     ]
   },
   {
@@ -127,9 +128,9 @@ export const services: Service[] = [
     title: "Presentation Design",
     copy: "Your ideas deserve a stage worthy of them.\nWe build that stage.",
     visualImages: [
-      { src: unsplashImage("photo-1516321318423-f06f85e504b3", 1072, 1072), alt: "Presentation design on laptop" },
-      { src: unsplashImage("photo-1552664730-d307ca884978", 1072, 1072), alt: "Boardroom presentation workshop" },
-      { src: unsplashImage("photo-1556761175-b413da4baf72", 1072, 1072), alt: "Team reviewing presentation story" }
+      { src: figmaAsset("presentation-design-ppt-1.jpg"), alt: "Presentation design template features" },
+      { src: figmaAsset("presentation-design-ppt-2.jpg"), alt: "Presentation design technology slide" },
+      { src: figmaAsset("presentation-design-ppt-3.jpg"), alt: "Presentation design timeline and charts" }
     ]
   }
 ];
@@ -215,29 +216,11 @@ export const workItems: WorkItem[] = [
     title: "Modern e-commerce platform",
     meta: "WareIQ - Logistics",
     visual: {
-      type: "monitor-sequence",
-      monitorSrc: figmaAsset("wareiq/wareiq-monitor.png"),
-      screens: [
-        {
-          src: figmaAsset("wareiq/wareiq-screen-1.jpg"),
-          alt: "WareIQ dashboard with popup modal"
-        },
-        {
-          src: figmaAsset("wareiq/wareiq-screen-2.jpg"),
-          alt: "WareIQ dashboard overview"
-        },
-        {
-          src: figmaAsset("wareiq/wareiq-screen-3.png"),
-          alt: "WareIQ current distribution analytics"
-        },
-        {
-          src: figmaAsset("wareiq/wareiq-screen-4.png"),
-          alt: "WareIQ warehouse location analytics"
-        },
-        {
-          src: figmaAsset("wareiq/wareiq-screen-5.jpg"),
-          alt: "WareIQ request weight freeze workflow"
-        }
+      type: "image-stack",
+      images: [
+        { src: figmaAsset("wareiq/wareiq-screen-1.jpg"), alt: "WareIQ dashboard with tracking modal" },
+        { src: figmaAsset("wareiq/wareiq-screen-2.jpg"), alt: "WareIQ dashboard overview" },
+        { src: figmaAsset("wareiq/wareiq-screen-4.png"), alt: "WareIQ warehouse location analytics" }
       ]
     }
   },

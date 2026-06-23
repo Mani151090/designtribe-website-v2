@@ -1,13 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { HomePage } from "./components/HomePage";
 import { ServicePage } from "./components/ServicePage";
 
+const getRoute = () => window.location.pathname + window.location.hash;
+
+const jumpWithoutSmoothScroll = (targetTop: number) => {
+  const root = document.documentElement;
+  const previousScrollBehavior = root.style.scrollBehavior;
+
+  root.style.scrollBehavior = "auto";
+  window.scrollTo({ top: targetTop, left: 0, behavior: "auto" });
+  root.style.scrollBehavior = previousScrollBehavior;
+};
+
 export default function App() {
-  const [path, setPath] = useState(() => window.location.pathname);
+  const [route, setRoute] = useState(getRoute);
+  const path = route.split("#")[0] || "/";
 
   useEffect(() => {
     const handlePopState = () => {
-      setPath(window.location.pathname);
+      setRoute(getRoute());
     };
 
     window.addEventListener("popstate", handlePopState);
@@ -16,13 +28,47 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!("scrollRestoration" in window.history)) {
+      return undefined;
+    }
+
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+
+    return () => {
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const hash = route.includes("#") ? route.slice(route.indexOf("#") + 1) : "";
+    const frame = window.requestAnimationFrame(() => {
+      if (!hash) {
+        jumpWithoutSmoothScroll(0);
+        return;
+      }
+
+      const target = document.getElementById(decodeURIComponent(hash));
+      if (!target) {
+        jumpWithoutSmoothScroll(0);
+        return;
+      }
+
+      const targetTop = window.scrollY + target.getBoundingClientRect().top;
+      jumpWithoutSmoothScroll(targetTop);
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [route]);
+
   const navigate = (nextPath: string) => {
-    if (nextPath === window.location.pathname) {
+    if (nextPath === getRoute()) {
       return;
     }
 
     window.history.pushState(null, "", nextPath);
-    setPath(nextPath);
+    setRoute(nextPath);
   };
 
   if (path.startsWith("/services/")) {
